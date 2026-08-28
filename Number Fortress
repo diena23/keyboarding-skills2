@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Number Hero Builder</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:Comic Sans MS, Arial, sans-serif;
+    background:linear-gradient(#87CEEB,#E6F7FF);
+}
+
+#gameArea{
+    position:relative;
+    width:100vw;
+    height:100vh;
+}
+
+#hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    z-index:100;
+    font-size:24px;
+    background:rgba(255,255,255,.9);
+    padding:10px;
+    border-radius:15px;
+}
+
+#number{
+    position:absolute;
+    font-size:90px;
+    font-weight:bold;
+    color:#FF4D4D;
+    text-shadow:2px 2px white;
+}
+
+#benny{
+    position:absolute;
+    bottom:110px;
+    left:80px;
+    font-size:90px;
+}
+
+#treehouse{
+    position:absolute;
+    bottom:20px;
+    left:220px;
+    width:300px;
+    height:300px;
+}
+
+.block{
+    position:absolute;
+    width:70px;
+    height:55px;
+    background:#C68642;
+    border:3px solid #8B5A2B;
+}
+
+.roof{
+    width:0;
+    height:0;
+    border-left:110px solid transparent;
+    border-right:110px solid transparent;
+    border-bottom:90px solid #D62828;
+    position:absolute;
+}
+
+#message{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    font-size:60px;
+    font-weight:bold;
+    color:gold;
+    display:none;
+}
+
+.power{
+    color:#1E90FF;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameArea">
+
+<div id="hud">
+⭐ Score: <span id="score">0</span><br>
+🎯 Accuracy: <span id="accuracy">100</span>%<br>
+🔥 Combo: <span id="combo">0</span><br>
+🏗 Build: <span id="progress">0</span>/10<br>
+<span id="powerText"></span>
+</div>
+
+<div id="benny">🦫</div>
+<div id="number">5</div>
+
+<div id="treehouse"></div>
+
+<div id="message">TREEHOUSE COMPLETE!</div>
+
+</div>
+
+<script>
+
+let currentNumber = 0;
+let fallY = 0;
+let speed = 2.5;
+
+let score = 0;
+let combo = 0;
+let correct = 0;
+let total = 0;
+
+let buildProgress = 0;
+let superBuilder = false;
+let helmet = false;
+
+const numberEl = document.getElementById("number");
+const scoreEl = document.getElementById("score");
+const accuracyEl = document.getElementById("accuracy");
+const comboEl = document.getElementById("combo");
+const progressEl = document.getElementById("progress");
+const treehouseEl = document.getElementById("treehouse");
+const powerText = document.getElementById("powerText");
+
+function playTone(freq,duration){
+
+    const audioCtx =
+      new (window.AudioContext || window.webkitAudioContext)();
+
+    const oscillator =
+      audioCtx.createOscillator();
+
+    const gain =
+      audioCtx.createGain();
+
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    oscillator.frequency.value=freq;
+    oscillator.type="sine";
+
+    oscillator.start();
+
+    gain.gain.setValueAtTime(
+      0.3,
+      audioCtx.currentTime
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      audioCtx.currentTime + duration
+    );
+
+    oscillator.stop(audioCtx.currentTime+duration);
+}
+
+function correctSound(){
+    playTone(700,.12);
+}
+
+function wrongSound(){
+    playTone(200,.18);
+}
+
+function powerSound(){
+    playTone(1000,.25);
+}
+
+function spawnNumber(){
+
+    currentNumber = Math.floor(Math.random()*10);
+
+    fallY = 0;
+
+    numberEl.textContent = currentNumber;
+    numberEl.style.left =
+        (150 + Math.random()*(window.innerWidth-300)) + "px";
+}
+
+function updateAccuracy(){
+
+    let a =
+      total===0 ? 100 :
+      Math.round((correct/total)*100);
+
+    accuracyEl.textContent = a;
+}
+
+function buildTreehouse(){
+
+    buildProgress++;
+
+    progressEl.textContent =
+      buildProgress + "/10";
+
+    renderTreehouse();
+
+    if(buildProgress>=10){
+        winGame();
+    }
+}
+
+function renderTreehouse(){
+
+    treehouseEl.innerHTML="";
+
+    const pieces=[];
+
+    for(let i=0;i<buildProgress;i++){
+
+        if(i<8){
+
+            const b=document.createElement("div");
+            b.className="block";
+
+            const row=Math.floor(i/4);
+            const col=i%4;
+
+            b.style.left=(col*72)+"px";
+            b.style.bottom=(row*58)+"px";
+
+            treehouseEl.appendChild(b);
+        }
+    }
+
+    if(buildProgress>=9){
+
+        const roof=document.createElement("div");
+
+        roof.className="roof";
+        roof.style.left="20px";
+        roof.style.bottom="116px";
+
+        treehouseEl.appendChild(roof);
+    }
+
+    if(buildProgress>=10){
+
+        const flag=document.createElement("div");
+        flag.innerHTML="🚩";
+        flag.style.position="absolute";
+        flag.style.left="120px";
+        flag.style.bottom="210px";
+        flag.style.fontSize="40px";
+
+        treehouseEl.appendChild(flag);
+    }
+}
+
+function activatePowers(){
+
+    if(combo===5 && !helmet){
+
+        helmet=true;
+        powerText.innerHTML=
+        "<div class='power'>🛡 Safety Helmet!</div>";
+
+        powerSound();
+    }
+
+    if(combo===15){
+
+        superBuilder=true;
+
+        powerText.innerHTML=
+        "<div class='power'>⭐ Super Builder Mode!</div>";
+
+        powerSound();
+
+        setTimeout(()=>{
+             superBuilder=false;
+             powerText.innerHTML="";
+        },10000);
+    }
+}
+
+document.addEventListener("keydown",(e)=>{
+
+    if(isNaN(e.key)) return;
+
+    total++;
+
+    if(Number(e.key)===currentNumber){
+
+        correct++;
+        combo++;
+
+        score +=10;
+
+        correctSound();
+
+        if(superBuilder){
+            buildTreehouse();
+        }
+
+        buildTreehouse();
+
+        spawnNumber();
+
+        activatePowers();
+
+    }else{
+
+        wrongSound();
+
+        if(helmet){
+
+            helmet=false;
+            powerText.innerHTML=
+             "<div class='power'>🛡 Helmet Saved You!</div>";
+        }
+        else{
+            combo=0;
+        }
+    }
+
+    scoreEl.textContent=score;
+    comboEl.textContent=combo;
+
+    updateAccuracy();
+});
+
+function gameLoop(){
+
+    fallY += speed;
+
+    numberEl.style.top = fallY + "px";
+
+    if(fallY > window.innerHeight-180){
+
+        combo=0;
+        comboEl.textContent=combo;
+
+        spawnNumber();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+function winGame(){
+
+    document.getElementById("message")
+        .style.display="block";
+
+    powerSound();
+    powerSound();
+    powerSound();
+}
+
+spawnNumber();
+renderTreehouse();
+gameLoop();
+
+</script>
+
+</body>
+</html>
